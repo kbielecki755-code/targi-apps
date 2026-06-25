@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>SAUNADO — Konfigurator targowy</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SAUNADO">
+<meta name="theme-color" content="#16181f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg: oklch(0.17 0.025 255);
+  --bg-2: oklch(0.21 0.028 256);
+  --surface: oklch(0.235 0.03 256);
+  --surface-2: oklch(0.285 0.032 256);
+  --line: oklch(0.42 0.03 256);
+  --line-soft: oklch(0.35 0.025 256);
+  --ink: oklch(0.97 0.008 250);
+  --ink-2: oklch(0.80 0.02 250);
+  --muted: oklch(0.70 0.022 250);
+  --amber: oklch(0.82 0.135 72);
+  --amber-deep: oklch(0.72 0.14 62);
+  --loyly: oklch(0.74 0.10 232);
+  --ok: oklch(0.78 0.13 158);
+  --danger: oklch(0.72 0.16 25);
+  --ink-on-amber: oklch(0.22 0.04 60);
+  --radius: 16px;
+  --radius-lg: 22px;
+  --z-sticky: 100; --z-toast: 400;
+  --ease: cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg); color:var(--ink);
+  font-size:17px; line-height:1.5;
+  min-height:100dvh; overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+/* statyczne tlo (BEZ blur/animacji — naprawia zawieszke na iOS/tablecie) */
+.amb{position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(62vmax 62vmax at 10% -10%, oklch(0.30 0.07 60/.42), transparent 60%),
+    radial-gradient(56vmax 56vmax at 94% 110%, oklch(0.25 0.06 235/.38), transparent 60%);}
+
+.wrap{position:relative; z-index:1; max-width:860px; margin:0 auto; padding:0 20px 160px;}
+header.top{display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:26px 4px 18px;}
+.brand{display:flex; flex-direction:column; gap:2px;}
+.brand .mark{font-size:25px; font-weight:800; letter-spacing:.32em; padding-left:.32em;}
+.brand .tag{font-size:11.5px; letter-spacing:.26em; color:var(--muted); text-transform:uppercase;}
+.brand .sub{font-family:Georgia,"Times New Roman",serif; font-style:italic; color:var(--amber); font-size:14px; letter-spacing:.01em;}
+
+/* progress */
+.steps{display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:4px 4px 22px;}
+.steps .pip{display:flex; align-items:center; gap:9px; color:var(--muted); font-size:13.5px; font-weight:600;}
+.steps .pip .n{display:grid; place-items:center; width:30px;height:30px; border-radius:50%;
+  border:1.5px solid var(--line); font-size:14px; transition:.4s var(--ease);}
+.steps .pip.on{color:var(--ink);}
+.steps .pip.on .n{background:var(--amber); border-color:var(--amber); color:var(--ink-on-amber);}
+.steps .pip.done .n{background:transparent; border-color:var(--ok); color:var(--ok);}
+.steps .bar{flex:1; height:1.5px; background:var(--line-soft); min-width:14px;}
+
+h1.q{font-family:Georgia,"Times New Roman",serif; font-weight:600; font-size:clamp(26px,5vw,38px);
+  letter-spacing:-.01em; margin:6px 0 4px; text-wrap:balance;}
+p.lead{color:var(--ink-2); margin:0 0 24px; max-width:62ch;}
+
+.panel{display:none;}
+.panel.active{display:block; animation:enter .5s var(--ease);}
+@keyframes enter{from{opacity:0; transform:translateY(14px);} to{opacity:1; transform:none;}}
+
+label.fld{display:block; margin:0 0 16px;}
+label.fld .lab{display:block; font-size:14px; font-weight:600; color:var(--ink-2); margin:0 0 7px; letter-spacing:.01em;}
+label.fld .lab .opt{color:var(--muted); font-weight:500;}
+.input, textarea, select{
+  width:100%; font:inherit; color:var(--ink);
+  background:var(--surface-2); border:1.5px solid var(--line-soft); border-radius:var(--radius);
+  padding:15px 16px; min-height:56px; transition:border-color .25s, box-shadow .25s;
+}
+textarea{min-height:96px; resize:vertical; line-height:1.5;}
+.input::placeholder, textarea::placeholder{color:var(--muted);}
+.input:focus, textarea:focus, select:focus{outline:none; border-color:var(--amber);
+  box-shadow:0 0 0 4px oklch(0.82 0.135 72/.16);}
+.row{display:grid; grid-template-columns:1fr 1fr; gap:0 16px;}
+@media (max-width:560px){.row{grid-template-columns:1fr;}}
+
+/* segmented choice (status, typ, forma) */
+.seg{display:flex; flex-wrap:wrap; gap:10px;}
+.seg button{flex:1 1 auto; min-width:140px; min-height:56px; padding:12px 16px; cursor:pointer;
+  background:var(--surface); color:var(--ink-2); border:1.5px solid var(--line-soft); border-radius:var(--radius);
+  font:inherit; font-weight:600; text-align:left; transition:.2s var(--ease);}
+.seg button small{display:block; font-weight:500; color:var(--muted); font-size:12.5px; margin-top:2px;}
+.seg button[aria-pressed="true"]{border-color:var(--amber); background:oklch(0.82 0.135 72/.12); color:var(--ink);}
+.seg button[aria-pressed="true"] small{color:var(--ink-2);}
+
+/* model tiles */
+.tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px;}
+.tile{cursor:pointer; min-height:84px; padding:16px; border-radius:var(--radius);
+  background:var(--surface); border:1.5px solid var(--line-soft); transition:.22s var(--ease);
+  display:flex; flex-direction:column; justify-content:center; gap:3px;}
+.tile .nm{font-weight:700; font-size:17px; letter-spacing:.01em;}
+.tile .ty{font-size:12.5px; color:var(--muted);}
+.tile[aria-pressed="true"]{border-color:var(--amber); background:oklch(0.82 0.135 72/.13); transform:translateY(-2px);
+  box-shadow:0 10px 30px -16px oklch(0.72 0.14 62/.7);}
+.tile[aria-pressed="true"] .ty{color:var(--ink-2);}
+
+/* option chips */
+.chips{display:flex; flex-wrap:wrap; gap:10px;}
+.chip{cursor:pointer; min-height:50px; padding:12px 18px; border-radius:999px; font-weight:600; font-size:15.5px;
+  background:var(--surface); color:var(--ink-2); border:1.5px solid var(--line-soft); transition:.18s var(--ease);
+  display:inline-flex; align-items:center; gap:9px;}
+.chip .tick{width:18px;height:18px; border-radius:50%; border:1.5px solid var(--line); display:grid; place-items:center; font-size:12px; transition:.18s;}
+.chip[aria-pressed="true"]{border-color:var(--loyly); background:oklch(0.74 0.10 232/.14); color:var(--ink);}
+.chip[aria-pressed="true"] .tick{background:var(--loyly); border-color:var(--loyly); color:var(--ink-on-amber);}
+
+.money{position:relative;}
+.money .input{padding-right:46px; font-size:20px; font-weight:700;}
+.money .cur{position:absolute; right:16px; top:50%; transform:translateY(-50%); color:var(--muted); font-weight:600;}
+
+.note{background:var(--bg-2); border:1px solid var(--line-soft); border-radius:var(--radius);
+  padding:16px 18px; color:var(--ink-2); font-size:14.5px; margin:4px 0 20px;}
+.note b{color:var(--amber);}
+
+/* consent */
+.consent{display:flex; gap:14px; align-items:flex-start; cursor:pointer; padding:16px;
+  background:var(--surface); border:1.5px solid var(--line-soft); border-radius:var(--radius); margin-bottom:12px;}
+.consent .box{flex:none; width:30px;height:30px; border-radius:9px; border:2px solid var(--line);
+  display:grid; place-items:center; font-size:18px; color:transparent; transition:.18s;}
+.consent[aria-checked="true"]{border-color:var(--ok); background:oklch(0.78 0.13 158/.08);}
+.consent[aria-checked="true"] .box{background:var(--ok); border-color:var(--ok); color:var(--ink-on-amber);}
+.consent .txt{font-size:14.5px; color:var(--ink-2); line-height:1.45;}
+
+/* signature */
+.sigwrap{background:var(--surface); border:1.5px dashed var(--line); border-radius:var(--radius); padding:10px; position:relative;}
+canvas#sig{width:100%; height:200px; display:block; border-radius:11px; background:oklch(0.97 0.008 250); touch-action:none; cursor:crosshair;}
+.sighint{position:absolute; inset:0; display:grid; place-items:center; color:oklch(0.55 0.02 250); font-size:15px; pointer-events:none; transition:.2s;}
+.sigbar{display:flex; justify-content:space-between; align-items:center; margin-top:8px;}
+.sigbar small{color:var(--muted);}
+.linkbtn{background:none; border:none; color:var(--loyly); font:inherit; font-weight:600; cursor:pointer; padding:8px 4px;}
+
+/* summary */
+.sumcard{background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius-lg); padding:6px 22px; margin-bottom:18px;}
+.sumrow{display:flex; justify-content:space-between; gap:18px; padding:14px 0; border-bottom:1px solid var(--line-soft);}
+.sumrow:last-child{border-bottom:none;}
+.sumrow .k{color:var(--muted); font-size:14px;}
+.sumrow .v{text-align:right; font-weight:600; max-width:62%;}
+.sumrow .v.big{font-size:21px; color:var(--amber);}
+
+/* sticky nav */
+.nav{position:fixed; left:0; right:0; bottom:0; z-index:var(--z-sticky);
+  background:linear-gradient(to top, var(--bg) 62%, transparent); padding:16px 20px 22px;}
+.nav .inner{max-width:860px; margin:0 auto; display:flex; gap:12px;}
+.btn{flex:1; min-height:62px; border-radius:var(--radius); font:inherit; font-weight:700; font-size:17px; cursor:pointer; border:1.5px solid transparent; transition:.18s var(--ease);}
+.btn:active{transform:scale(.98);}
+.btn.primary{background:var(--amber); color:var(--ink-on-amber); box-shadow:0 14px 34px -16px oklch(0.72 0.14 62/.9);}
+.btn.ghost{background:transparent; color:var(--ink-2); border-color:var(--line); flex:0 0 34%;}
+.btn.ok{background:var(--ok); color:var(--ink-on-amber);}
+.btn[disabled]{opacity:.4; cursor:not-allowed;}
+.actions{display:flex; gap:12px; flex-wrap:wrap; margin-top:10px;}
+.btn2{flex:1 1 240px; min-height:58px; border-radius:var(--radius); font:inherit; font-weight:700; font-size:16px; cursor:pointer; border:1.5px solid var(--line); background:var(--surface); color:var(--ink); transition:.18s var(--ease); display:inline-flex; align-items:center; justify-content:center; gap:9px;}
+.btn2:active{transform:scale(.98);}
+.btn2.send{border-color:var(--loyly);}
+.btn2.send:active{background:oklch(0.74 0.10 232/.14);}
+.btn2.reset{color:var(--ink-2);}
+
+.err{color:var(--danger); font-size:13.5px; margin:-8px 0 14px; min-height:1px; font-weight:600;}
+
+.toast{position:fixed; left:50%; bottom:108px; transform:translateX(-50%) translateY(20px); z-index:var(--z-toast);
+  background:var(--surface-2); color:var(--ink); border:1px solid var(--line); border-radius:999px;
+  padding:13px 22px; font-weight:600; font-size:15px; opacity:0; pointer-events:none; transition:.3s var(--ease);
+  box-shadow:0 20px 50px -20px #000;}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+.fineprint{color:var(--muted); font-size:12.5px; text-align:center; padding:18px 0 0;}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important; transition:none !important;}
+}
+
+/* ---------- PRINT (umowa) ---------- */
+#printroot{display:none;}
+@media print{
+  @page{size:A4; margin:16mm 15mm;}
+  .amb,header.top,.steps,.nav,.toast,.panel,h1.q,p.lead{display:none !important;}
+  body{background:#fff; color:#111; font-size:10pt; line-height:1.4;}
+  .wrap{padding:0; max-width:none;}
+  #printroot{display:block;}
+}
+/* on-screen preview of print uses same styles */
+#printroot{font-family:Georgia,"Times New Roman",serif; color:#141414;}
+#printroot .ph{display:flex; justify-content:space-between; border-bottom:2px solid #0f2747; padding-bottom:7px; margin-bottom:12px; font-family:-apple-system,Arial,sans-serif;}
+#printroot .ph .lg{font-weight:800; font-size:16pt; letter-spacing:2px; color:#0f2747;}
+#printroot .ph .s{font-size:8pt; color:#5a6675;}
+#printroot .ph .m{font-size:7.5pt; color:#8a93a0;}
+#printroot h2c{}
+#printroot .tt{font-family:-apple-system,Arial,sans-serif; text-align:center; color:#0f2747; font-size:13.5pt; font-weight:700; margin:4px 0 8px;}
+#printroot .sec{font-family:-apple-system,Arial,sans-serif; color:#0f2747; font-size:10.5pt; font-weight:700; border-bottom:1px solid #d9e0ea; margin:11px 0 4px; padding-bottom:2px;}
+#printroot p{margin:3px 0; text-align:justify;}
+#printroot .pb{page-break-before:always;}
+#printroot .sig{display:flex; gap:40px; margin-top:34px;}
+#printroot .sig .c{flex:1; text-align:center;}
+#printroot .sig .ln{border-bottom:1px solid #333; height:46px; margin-bottom:5px; display:flex; align-items:flex-end; justify-content:center;}
+#printroot .sig img{max-height:44px;}
+#printroot .sig .rl{font-family:-apple-system,Arial,sans-serif; font-size:9pt; color:#333;}
+#printroot small{font-size:8.5pt; color:#444;}
+</style>
+</head>
+<body>
+<div class="amb" aria-hidden="true"></div>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="mark">SAUNADO</div>
+      <div class="tag">Sauny premium · Wyprodukowano w UE</div>
+    </div>
+    <div class="brand" style="text-align:right">
+      <div class="sub">Konfigurator targowy</div>
+    </div>
+  </header>
+
+  <div class="steps" id="steps">
+    <div class="pip on" data-s="1"><span class="n">1</span><span>Dane</span></div>
+    <span class="bar"></span>
+    <div class="pip" data-s="2"><span class="n">2</span><span>Konfiguracja</span></div>
+    <span class="bar"></span>
+    <div class="pip" data-s="3"><span class="n">3</span><span>Podpis</span></div>
+    <span class="bar"></span>
+    <div class="pip" data-s="4"><span class="n">4</span><span>Umowa</span></div>
+  </div>
+
+  <!-- STEP 1 -->
+  <section class="panel active" data-panel="1">
+    <h1 class="q">Dane Klienta</h1>
+    <p class="lead">Wpisz dane osoby, która kupuje saunę. To strona umowy.</p>
+
+    <label class="fld"><span class="lab">Status Klienta</span></label>
+    <div class="seg" id="status" role="group" style="margin-bottom:18px">
+      <button type="button" data-v="konsument" aria-pressed="true">Konsument<small>osoba prywatna</small></button>
+      <button type="button" data-v="dzg-bez-zawodu">Firma — os. fizyczna<small>zakup bez charakteru zawodowego (art. 38a)</small></button>
+      <button type="button" data-v="b2b">Firma (B2B)<small>na NIP, cel zawodowy</small></button>
+    </div>
+
+    <div class="row">
+      <label class="fld"><span class="lab">Imię i nazwisko</span><input class="input" id="imie" autocomplete="off" placeholder="np. Jan Kowalski"></label>
+      <label class="fld"><span class="lab">Telefon</span><input class="input" id="tel" inputmode="tel" placeholder="np. 600 100 200"></label>
+    </div>
+    <label class="fld"><span class="lab">Adres</span><input class="input" id="adres" placeholder="ulica, nr, kod, miejscowość"></label>
+    <div class="row">
+      <label class="fld"><span class="lab">PESEL <span class="opt" id="peselOpt">(konsument)</span></span><input class="input" id="pesel" inputmode="numeric" placeholder="11 cyfr"></label>
+      <label class="fld"><span class="lab">NIP <span class="opt">(firma)</span></span><input class="input" id="nip" inputmode="numeric" placeholder="dla firm"></label>
+    </div>
+    <label class="fld"><span class="lab">E-mail</span><input class="input" id="email" inputmode="email" autocapitalize="off" placeholder="na ten adres wyślemy konfigurację"></label>
+    <label class="fld"><span class="lab">Miejsce zawarcia umowy</span><input class="input" id="miejsce" placeholder="np. Targi Domów Modułowych, Warszawa"></label>
+    <div class="err" id="err1"></div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <h1 class="q">Konfiguracja sauny</h1>
+    <p class="lead">Wybierz model i opcje. Cenę bazową ustalasz na stoisku — opcje wycenimy przy konfiguracji.</p>
+
+    <label class="fld"><span class="lab">Model</span></label>
+    <div class="tiles" id="models" style="margin-bottom:14px"></div>
+    <label class="fld" id="innyWrap" style="display:none"><span class="lab">Inny model — nazwa</span><input class="input" id="innyModel" placeholder="wpisz nazwę modelu"></label>
+    <label class="fld"><span class="lab">Wariant / rozmiar</span><input class="input" id="wariant" placeholder="np. 160, z przedsionkiem, 4 os."></label>
+
+    <label class="fld"><span class="lab">Opcje <span class="opt">(zaznacz — wycena przy konfiguracji)</span></span></label>
+    <div class="chips" id="opcje" style="margin-bottom:18px"></div>
+
+    <label class="fld"><span class="lab">Uwagi do konfiguracji <span class="opt">(tekstem)</span></span>
+      <textarea id="uwagi" placeholder="kolor, ułożenie, dojazd, oczekiwania klienta..."></textarea></label>
+
+    <div class="note" style="margin-top:2px"><b>Zadatek rezerwacyjny: 4 990 zł.</b> Proformę do zapłaty wyślemy na e-mail Klienta. Cenę bazową i wybrane opcje domykamy przy konfiguracji po targach — zadatek gwarantuje cenę bazową.</div>
+    <div style="display:none" aria-hidden="true">
+      <input id="cena" value="">
+      <input id="zadatek" value="4 990">
+      <div class="seg" id="typ"><button type="button" data-v="zadatek" aria-pressed="true">Zadatek</button><button type="button" data-v="zaliczka">Zaliczka</button></div>
+      <div class="seg" id="forma"><button type="button" data-v="przelew" aria-pressed="true">Przelew</button><button type="button" data-v="gotówka / terminal">Gotówka</button></div>
+    </div>
+    <div class="err" id="err2"></div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <h1 class="q">Oświadczenia i podpis</h1>
+    <p class="lead">Krótkie potwierdzenie i podpis palcem na ekranie.</p>
+
+    <div class="note">Umowę zawarto na targach (poza lokalem). Klient ma <b>14 dni</b> na odstąpienie — prawo to <b>wygasa z chwilą rozpoczęcia produkcji</b> sauny wg jego konfiguracji (art. 38 pkt 3 u.p.k.). Pełne pouczenie + formularz są drukowane jako Załącznik nr 1.</div>
+
+    <div class="consent" id="c1" role="checkbox" aria-checked="false" tabindex="0">
+      <span class="box">✓</span>
+      <span class="txt">Zostałem/am poinformowany/a o 14-dniowym prawie odstąpienia od umowy zawartej poza lokalem oraz otrzymałem/am wzór formularza odstąpienia (Załącznik nr 1).</span>
+    </div>
+    <div class="consent" id="c2" role="checkbox" aria-checked="false" tabindex="0">
+      <span class="box">✓</span>
+      <span class="txt">Przyjmuję do wiadomości, że z chwilą rozpoczęcia produkcji wg mojej indywidualnej konfiguracji tracę prawo odstąpienia (art. 38 pkt 3 u.p.k.).</span>
+    </div>
+    <div class="consent" id="c3" role="checkbox" aria-checked="false" tabindex="0">
+      <span class="box">✓</span>
+      <span class="txt">Wyrażam zgodę na przetwarzanie moich danych w celu zawarcia i realizacji umowy (RODO, administrator: SAUNADO — Bielecki Group Sp. z o.o.).</span>
+    </div>
+
+    <label class="fld" style="margin-top:6px"><span class="lab">Podpis Klienta</span></label>
+    <div class="sigwrap">
+      <canvas id="sig" width="800" height="200"></canvas>
+      <div class="sighint" id="sighint">✍︎ podpisz się palcem</div>
+    </div>
+    <div class="sigbar">
+      <small>Podpis Sprzedawcy złożymy odręcznie na wydruku.</small>
+      <button class="linkbtn" id="sigclear" type="button">Wyczyść podpis</button>
+    </div>
+    <div class="err" id="err3"></div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="panel" data-panel="4">
+    <h1 class="q">Podsumowanie</h1>
+    <p class="lead">Sprawdź dane i wyślij umowę z podpisem + proformę na e-mail Klienta.</p>
+    <div class="sumcard" id="summary"></div>
+    <div class="note">Po targach: domknij konfigurację mailem na <b>sales@saunado.eu</b>, odbierz podpisany <b>Załącznik nr 2</b> i ruszaj produkcję — to zamyka okno odstąpienia.</div>
+    <div class="actions">
+      <button class="btn2 send" id="sendmail" type="button">🖨 Drukuj umowę (opcjonalnie)</button>
+      <button class="btn2 reset" id="newclient" type="button">↺ Nowy klient</button>
+    </div>
+  </section>
+
+  <div class="fineprint">SAUNADO · Bielecki Group Brukmontaż Domy Szkieletowe Sp. z o.o. · sales@saunado.eu · +48 728 001 100</div>
+</div>
+
+<div id="printroot"></div>
+
+<nav class="nav">
+  <div class="inner">
+    <button class="btn ghost" id="back" style="display:none">Wstecz</button>
+    <button class="btn primary" id="next">Dalej</button>
+  </div>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const MODELS = [
+  ["ICON","sauna ogrodowa"],["R-SONIA","cube"],["R-ILLY","cube przeszklony"],
+  ["CUBE R-ELLA","kompakt"],["ALLA","cube"],["R-UKU","beczka"],
+  ["R-AURA","beczka"],["S-KLAR W1 / R-KLAAR W2","premium panorama"],["Inny model","wpisz nazwę"]
+];
+const OPCJE = ["Piec HARVIA","Pełne szkło przednie","Szkło half-moon (tył)","Oświetlenie LED","Termodrewno","Kolor / impregnat","Dostawa","Montaż"];
+
+const S = {
+  step:1, status:"konsument", typ:"zadatek", forma:"przelew",
+  model:"", opcje:new Set(), consents:{c1:false,c2:false,c3:false}, sig:null
+};
+const $ = s=>document.querySelector(s);
+const val = id => ($("#"+id)?.value||"").trim();
+
+/* build models + chips */
+const modelsEl=$("#models");
+MODELS.forEach(([nm,ty])=>{
+  const b=document.createElement("button"); b.type="button"; b.className="tile"; b.setAttribute("aria-pressed","false");
+  b.innerHTML=`<span class="nm">${nm}</span><span class="ty">${ty}</span>`;
+  b.onclick=()=>{ S.model=nm; [...modelsEl.children].forEach(c=>c.setAttribute("aria-pressed","false"));
+    b.setAttribute("aria-pressed","true"); $("#innyWrap").style.display = nm==="Inny model"?"block":"none"; };
+  modelsEl.appendChild(b);
+});
+const opcjeEl=$("#opcje");
+OPCJE.forEach(o=>{
+  const b=document.createElement("button"); b.type="button"; b.className="chip"; b.setAttribute("aria-pressed","false"); b.dataset.opt=o;
+  b.innerHTML=`<span class="tick">✓</span>${o}`;
+  b.onclick=()=>{ const on=b.getAttribute("aria-pressed")==="true"; b.setAttribute("aria-pressed", on?"false":"true");
+    on?S.opcje.delete(o):S.opcje.add(o); };
+  opcjeEl.appendChild(b);
+});
+
+/* segmented groups */
+function seg(id,key){ const g=$("#"+id);
+  g.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    g.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed","false"));
+    b.setAttribute("aria-pressed","true"); S[key]=b.dataset.v;
+    if(id==="status"){ $("#peselOpt").textContent = b.dataset.v==="b2b"?"(jeśli os. fiz.)":"(konsument)"; }
+  });
+}
+seg("status","status"); seg("typ","typ"); seg("forma","forma");
+
+/* consents */
+["c1","c2","c3"].forEach(id=>{ const el=$("#"+id);
+  const toggle=()=>{ const on=el.getAttribute("aria-checked")==="true"; el.setAttribute("aria-checked",on?"false":"true"); S.consents[id]=!on; };
+  el.onclick=toggle; el.onkeydown=e=>{ if(e.key===" "||e.key==="Enter"){e.preventDefault();toggle();} };
+});
+
+/* signature pad */
+const cv=$("#sig"), ctx=cv.getContext("2d"); let drawing=false, dirty=false, sized=false;
+function fitCanvas(){ const r=cv.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  const w=(r.width||cv.offsetWidth||600), h=(r.height||200);
+  cv.width=w*dpr; cv.height=h*dpr; ctx.scale(dpr,dpr);
+  ctx.lineWidth=2.6; ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle="#13243f"; }
+function pos(e){ const r=cv.getBoundingClientRect(); const t=e.touches?e.touches[0]:e; return [t.clientX-r.left, t.clientY-r.top]; }
+function ensureCanvas(){ if(sized){ return; } fitCanvas(); sized=true; }
+function start(e){ e.preventDefault(); ensureCanvas(); drawing=true; const [x,y]=pos(e); ctx.beginPath(); ctx.moveTo(x,y); $("#sighint").style.opacity=0; }
+function move(e){ if(!drawing)return; e.preventDefault(); const [x,y]=pos(e); ctx.lineTo(x,y); ctx.stroke(); dirty=true; }
+function end(){ drawing=false; if(dirty) S.sig=cv.toDataURL("image/png"); }
+cv.addEventListener("pointerdown",start); cv.addEventListener("pointermove",move);
+window.addEventListener("pointerup",end);
+$("#sigclear").onclick=()=>{ ctx.clearRect(0,0,cv.width,cv.height); dirty=false; S.sig=null; $("#sighint").style.opacity=1; };
+
+/* toast */
+let tt; function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("show"); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove("show"),2200); }
+
+/* validation per step */
+function validate(){
+  var _e=$("#err"+S.step); if(_e) _e.textContent="";
+  if(S.step===1){
+    if(val("imie").length<3) return err(1,"Wpisz imię i nazwisko Klienta.");
+    if(val("adres").length<5) return err(1,"Wpisz adres Klienta.");
+    if(S.status!=="b2b"){ const p=val("pesel").replace(/\s/g,""); if(!/^\d{11}$/.test(p)) return err(1,"PESEL konsumenta to 11 cyfr."); }
+    else if(val("nip").replace(/\s/g,"").length<10) return err(1,"Dla firmy podaj NIP (10 cyfr).");
+    const em=val("email"); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return err(1,"Podaj poprawny e-mail.");
+  }
+  if(S.step===2){
+    if(!S.model) return err(2,"Wybierz model sauny.");
+    if(S.model==="Inny model" && val("innyModel").length<2) return err(2,"Wpisz nazwę modelu.");
+    if(!/\d/.test(val("zadatek"))) return err(2,"Podaj kwotę zadatku.");
+  }
+  if(S.step===3){
+    if(!(S.consents.c1&&S.consents.c2&&S.consents.c3)) return err(3,"Zaznacz wszystkie oświadczenia.");
+    if(!S.sig || S.sig.length<200) return err(3,"Poproś Klienta o podpis.");
+  }
+  return true;
+}
+function err(n,m){ $("#err"+n).textContent=m; return false; }
+
+/* navigation */
+function show(n){
+  S.step=n;
+  document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active", +p.dataset.panel===n));
+  document.querySelectorAll(".steps .pip").forEach(p=>{ const s=+p.dataset.s;
+    p.classList.toggle("on", s===n); p.classList.toggle("done", s<n); });
+  $("#back").style.display = n>1?"block":"none";
+  $("#next").textContent = n===4 ? "✓ Zatwierdź — wyślij umowę i proformę" : (n===3?"Podsumowanie":"Dalej");
+  $("#next").className = "btn " + (n===4?"ok":"primary");
+  if(n===4) renderSummary();
+  window.scrollTo({top:0,behavior:"smooth"});
+  if(n===3) setTimeout(ensureCanvas,60);
+}
+$("#next").onclick=()=>{ if(!validate())return;
+  if(S.step===4){ submitToServer(); return; }
+  show(S.step+1);
+};
+$("#back").onclick=()=>{ if(S.step>1) show(S.step-1); };
+
+/* summary */
+function gather(){
+  const model = S.model==="Inny model" ? val("innyModel") : S.model;
+  return {
+    status:S.status, imie:val("imie"), adres:val("adres"), pesel:val("pesel"), nip:val("nip"),
+    email:val("email"), tel:val("tel"), miejsce:val("miejsce")||"Targi",
+    model, wariant:val("wariant"), opcje:[...S.opcje], uwagi:val("uwagi"),
+    cena:val("cena"), zadatek:val("zadatek")||"4 990", typ:S.typ, forma:S.forma, sig:S.sig,
+    data: new Date().toLocaleDateString("pl-PL")
+  };
+}
+const STATUS_LBL={konsument:"Konsument","dzg-bez-zawodu":"Firma — os. fizyczna (bez charakteru zawodowego)","b2b":"Firma (B2B)"};
+function renderSummary(){
+  const d=gather(); const opt = d.opcje.length?d.opcje.join(", "):"—";
+  $("#summary").innerHTML = `
+    <div class="sumrow"><span class="k">Klient</span><span class="v">${esc(d.imie)}<br><small style="color:var(--muted)">${STATUS_LBL[d.status]}</small></span></div>
+    <div class="sumrow"><span class="k">Kontakt</span><span class="v">${esc(d.email)}${d.tel?" · "+esc(d.tel):""}</span></div>
+    <div class="sumrow"><span class="k">Model</span><span class="v">${esc(d.model)}${d.wariant?" — "+esc(d.wariant):""}</span></div>
+    <div class="sumrow"><span class="k">Opcje</span><span class="v">${esc(opt)}</span></div>
+    ${d.cena?`<div class="sumrow"><span class="k">Cena bazowa</span><span class="v">${esc(d.cena)} zł</span></div>`:""}
+    <div class="sumrow"><span class="k">${d.typ==="zadatek"?"Zadatek":"Zaliczka"} · ${esc(d.forma)}</span><span class="v big">${esc(d.zadatek)} zł</span></div>`;
+}
+function esc(s){ return (s||"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+
+/* ---- build the filled contract + submit do mini ---- */
+const ENDPOINT="https://mac-mini.tail246df4.ts.net/submit";
+const KTOKEN="sk-14bdcb11ff1ee67a7cdb6c9366a98a7a80110e62";
+const PRINT_CSS=`@page{size:A4;margin:16mm 15mm} *{box-sizing:border-box} body{font-family:Georgia,'Times New Roman',serif;color:#141414;font-size:10pt;line-height:1.4;margin:0} #printroot{display:block} .ph{display:flex;justify-content:space-between;border-bottom:2px solid #0f2747;padding-bottom:7px;margin-bottom:12px;font-family:Arial,sans-serif} .ph .lg{font-weight:800;font-size:16pt;letter-spacing:2px;color:#0f2747} .ph .s{font-size:8pt;color:#5a6675} .ph .m{font-size:7.5pt;color:#8a93a0} .tt{font-family:Arial,sans-serif;text-align:center;color:#0f2747;font-size:13.5pt;font-weight:700;margin:4px 0 8px} .sec{font-family:Arial,sans-serif;color:#0f2747;font-size:10.5pt;font-weight:700;border-bottom:1px solid #d9e0ea;margin:11px 0 4px;padding-bottom:2px} p{margin:3px 0;text-align:justify} .pb{page-break-before:always} .sig{display:flex;gap:40px;margin-top:26px} .sig .c{flex:1;text-align:center} .sig .ln{border-bottom:1px solid #333;min-height:50px;margin-bottom:5px;display:flex;align-items:flex-end;justify-content:center} .sig img{max-height:46px} .sig .rl{font-family:Arial,sans-serif;font-size:9pt;color:#333} small{font-size:8.5pt;color:#444} b,strong{color:#0f2747}`;
+function ck(on){ return on?"☑":"☐"; }
+function buildContractInner(){
+  const d=gather();
+  const modelRows = MODELS.filter(m=>m[0]!=="Inny model").map(m=>`${ck(S.model===m[0])} ${m[0]}`).join("&nbsp;&nbsp; ");
+  const innyRow = `${ck(S.model==="Inny model")} Inny: ${S.model==="Inny model"?esc(d.model):"...................."}`;
+  const opcjeRow = OPCJE.map(o=>`${ck(S.opcje.has(o))} ${o}`).join("&nbsp;&nbsp; ");
+  const sigImg = d.sig?`<img src="${d.sig}" alt="podpis">`:"";
+  const cena = d.cena? esc(d.cena)+" zł" : "....................";
+  return `
+  <div class="ph">
+    <div><div class="lg">SAUNADO</div><div class="s">SAUNY PREMIUM · WYPRODUKOWANO W UE</div>
+    <div class="m">BIELECKI GROUP BRUKMONTAŻ DOMY SZKIELETOWE Sp. z o.o. · KRS 0001195419 · NIP 5372691397</div></div>
+    <div style="text-align:right"><div class="m">Al. Tysiąclecia 6, 21-500 Biała Podlaska</div><div class="m">sales@saunado.eu · +48 728 001 100 · saunado.eu</div></div>
+  </div>
+  <div class="tt">UMOWA PRZEDWSTĘPNA SPRZEDAŻY SAUNY SAUNADO</div>
+  <p>zawarta w dniu <b>${esc(d.data)}</b> w <b>${esc(d.miejsce)}</b>, pomiędzy:</p>
+  <p><b>SPRZEDAWCĄ:</b> BIELECKI GROUP BRUKMONTAŻ DOMY SZKIELETOWE Sp. z o.o., marka <b>SAUNADO</b> (saunado.eu), Al. Tysiąclecia 6, 21-500 Biała Podlaska, KRS 0001195419, NIP 5372691397, REGON 542766389, reprezentowana przez <b>Krystiana Bieleckiego</b>.</p>
+  <p><b>KLIENTEM (ZAMAWIAJĄCYM):</b> ${esc(d.imie)}, ${esc(d.adres)}${d.pesel?", PESEL "+esc(d.pesel):""}${d.nip?", NIP "+esc(d.nip):""}, e-mail: ${esc(d.email)}${d.tel?", tel. "+esc(d.tel):""}.</p>
+  <p>Status Klienta: <b>${STATUS_LBL[d.status]}</b>. Umowę zawarto poza lokalem przedsiębiorstwa (targi) — skutki w §7.</p>
+
+  <div class="sec">§1. Przedmiot umowy</div>
+  <p>1. Strony zobowiązują się zawrzeć umowę przyrzeczoną (finalne zamówienie) obejmującą produkcję, sprzedaż i wydanie sauny marki SAUNADO: ${modelRows}</p>
+  <p>${innyRow}&nbsp;&nbsp; Wariant/rozmiar: <b>${esc(d.wariant)||"...................."}</b></p>
+  <p>2. Cena bazowa wybranego modelu w konfiguracji standardowej: <b>${cena}</b>. Zmiana modelu lub rozmiaru oznacza nową cenę bazową.</p>
+
+  <div class="sec">§2. Charakter produktu i konfiguracja</div>
+  <p>1. Sauna jest rzeczą nieprefabrykowaną, wytwarzaną na indywidualne zamówienie wg konfiguracji Klienta.</p>
+  <p>2. Konfiguracja zostanie potwierdzona po targach (e-mail: sales@saunado.eu) w terminie do 14 dni. Wstępnie wybrane opcje: ${opcjeRow}.</p>
+  <p>3. Uwagi do konfiguracji: ${esc(d.uwagi)||"—"}.</p>
+  <p>4. Ceny opcji wg cennika Sprzedawcy; doliczane ponad cenę bazową. Łączna cena wymaga akceptacji Klienta przed rozpoczęciem produkcji; brak akceptacji = prawo odstąpienia bez kosztów i zwrot zadatku.</p>
+
+  <div class="sec">§3. Gwarancja ceny bazowej</div>
+  <p>1. Cena bazowa zostaje zamrożona z chwilą wpłaty zadatku i nie wzrośnie w toku realizacji. Opcje doliczane są ponad nią.</p>
+  <p>2. Gwarancja ceny bazowej obowiązuje 60 dni od zawarcia umowy.</p>
+
+  <div class="sec">§4. ${d.typ==="zadatek"?"Zadatek":"Zaliczka"}</div>
+  <p>1. Przy zawarciu umowy Klient wpłaca kwotę <b>${esc(d.zadatek)} zł</b> tytułem ${d.typ==="zadatek"?"zadatku (art. 394 KC)":"zaliczki"}. ${ck(d.typ==="zadatek")} zadatek (art. 394 KC)&nbsp;&nbsp; ${ck(d.typ==="zaliczka")} zaliczka.</p>
+  <p>2. Forma wpłaty: ${ck(d.forma==="przelew")} przelew na rachunek Sprzedawcy (§8)&nbsp;&nbsp; ${ck(d.forma!=="przelew")} gotówka / terminal.</p>
+  <p>3. Skutki zadatku (art. 394 KC): przy niewykonaniu umowy z przyczyn Klienta — Sprzedawca może odstąpić i zachować zadatek; z przyczyn Sprzedawcy — Klient może żądać sumy dwukrotnej; przy wykonaniu — zadatek zalicza się na poczet ceny.</p>
+  <p>4. Skutki zadatku (przepadek / 2x) działają dopiero po wygaśnięciu prawa odstąpienia (§7), tj. po rozpoczęciu produkcji. Do tej chwili odstąpienie konsumenta = pełny zwrot zadatku. Zaliczka jest zwrotna.</p>
+
+  <div class="sec">§5. Płatności i uruchomienie produkcji</div>
+  <p>1. Produkcja (4–6 tygodni) rusza po zaksięgowaniu co najmniej <b>50%</b> łącznej wartości zamówienia (zadatek zalicza się na poczet).</p>
+  <p>2. Pozostałą część do 100% Klient wpłaca w 7 dni od powiadomienia o gotowości. Warunkiem dostawy jest zaksięgowanie 100% ceny.</p>
+
+  <div class="sec">§6. Dostawa i przeniesienie własności</div>
+  <p>1. Dostawa w terminie do 8 tygodni od łącznego spełnienia: potwierdzenia konfiguracji oraz zaksięgowania 100% ceny; konkretny tydzień wskazuje Sprzedawca (z 7-dniowym wyprzedzeniem).</p>
+  <p>2. Zastrzeżenie własności (art. 589 KC): sauna pozostaje własnością Sprzedawcy do zapłaty pełnej ceny. Ryzyko przechodzi na Klienta z chwilą wydania.</p>
+
+  <div class="sec">§7. Prawo odstąpienia / oświadczenie Klienta</div>
+  <p>1. Z uwagi na zawarcie poza lokalem, konsumentowi (i przedsiębiorcy z art. 38a u.p.k.) przysługuje 14 dni na odstąpienie. Do chwili rozpoczęcia produkcji wg konfiguracji prawo to przysługuje — odstąpienie = pełny zwrot wpłat. Prawo wygasa z chwilą rozpoczęcia produkcji (art. 38 pkt 3 u.p.k.).</p>
+  <p>2. Pouczenie i wzór formularza odstąpienia stanowią Załącznik nr 1 (Klient potwierdza otrzymanie podpisem). Żądanie rozpoczęcia produkcji składa się odrębnie (Załącznik nr 2) przy potwierdzeniu konfiguracji.</p>
+  <p>3. Oświadczenia Klienta: ${ck(S.consents.c1)} poinformowany o prawie odstąpienia + wzór formularza (Zał. 1); ${ck(S.consents.c2)} przyjmuje utratę prawa odstąpienia z chwilą startu produkcji (art. 38 pkt 3); ${ck(S.consents.c3)} zgoda RODO.</p>
+
+  <div class="sec">§8. Rachunek bankowy</div>
+  <p>Odbiorca: BIELECKI GROUP BRUKMONTAŻ DOMY SZKIELETOWE Sp. z o.o. — mBank S.A., PLN: <b>PL89 1140 2004 0000 3102 8612 8924</b>, SWIFT: BREXPLPWMBK. Tytuł: „SAUNADO — zadatek, ${esc(d.imie)}”.</p>
+
+  <div class="sec">§9. Postanowienia końcowe</div>
+  <p>1. RODO: administrator — Sprzedawca (sales@saunado.eu); dane w celu zawarcia i wykonania umowy oraz obowiązków podatkowo-księgowych i roszczeń (art. 6 ust. 1 lit. b, c, f RODO), retencja: czas umowy + przedawnienie i 5 lat podatkowe; prawa dostępu/sprostowania/usunięcia/sprzeciwu i skarga do PUODO; pełna informacja: saunado.eu.</p>
+  <p>2. Sauna i piec HARVIA objęte gwarancją producenta wg karty gwarancyjnej. Produkt Wyprodukowano w UE.</p>
+  <p>3. W sprawach nieuregulowanych — Kodeks cywilny i ustawa o prawach konsumenta; platforma ODR: ec.europa.eu/consumers/odr; sąd wg k.p.c. Zmiany w formie dokumentowej. Sporządzono w 2 egzemplarzach.</p>
+
+  <div class="sig">
+    <div class="c"><div class="ln">@@STAMP@@</div><div class="rl">Sprzedawca<br>SAUNADO — Krystian Bielecki</div></div>
+    <div class="c"><div class="ln">${sigImg}</div><div class="rl">Klient (Zamawiający)<br>${esc(d.imie)}</div></div>
+  </div>
+
+  <div class="pb"></div>
+  <div class="tt">ZAŁĄCZNIK NR 1 — POUCZENIE O PRAWIE ODSTĄPIENIA</div>
+  <p><b>Prawo odstąpienia.</b> Mają Państwo prawo odstąpić od umowy w terminie 14 dni bez podania przyczyny; termin biegnie od dnia zawarcia umowy. Aby skorzystać, poinformuj Sprzedawcę (BIELECKI GROUP BRUKMONTAŻ DOMY SZKIELETOWE Sp. z o.o. / SAUNADO, Al. Tysiąclecia 6, 21-500 Biała Podlaska, e-mail: sales@saunado.eu) jednoznacznym oświadczeniem. Można użyć wzoru poniżej (nieobowiązkowo).</p>
+  <p><b>Skutki.</b> Sprzedawca zwraca wszystkie wpłaty (w tym zadatek/zaliczkę) nie później niż 14 dni od poinformowania, bez opłat.</p>
+  <p><b>Kiedy prawo NIE przysługuje.</b> Nie przysługuje dla rzeczy nieprefabrykowanej, wyprodukowanej wg specyfikacji konsumenta (art. 38 pkt 3 u.p.k.). Sauna konfigurowana indywidualnie jest taką rzeczą — prawo wygasa z chwilą rozpoczęcia produkcji wg potwierdzonej konfiguracji.</p>
+  <p style="margin-top:10px"><b>WZÓR FORMULARZA ODSTĄPIENIA</b> (wypełnić tylko w razie odstąpienia)<br>
+  Adresat: BIELECKI GROUP BRUKMONTAŻ DOMY SZKIELETOWE Sp. z o.o. (SAUNADO), Al. Tysiąclecia 6, 21-500 Biała Podlaska, sales@saunado.eu<br>
+  Niniejszym odstępuję od umowy przedwstępnej sprzedaży sauny SAUNADO.<br>
+  Data zawarcia umowy: ..............................&nbsp;&nbsp; Imię i nazwisko: ..............................<br>
+  Adres: ..............................&nbsp;&nbsp; Data: ..............................&nbsp;&nbsp; Podpis: ..............................</p>
+  <p style="margin-top:14px"><small>Potwierdzam otrzymanie pouczenia i wzoru formularza (Załącznik nr 1):</small></p>
+  <div class="sig"><div class="c"><div class="ln">${sigImg}</div><div class="rl">Klient — ${esc(d.imie)}</div></div></div>
+  `;
+}
+function buildContractDoc(){ return '<!doctype html><html lang="pl"><head><meta charset="utf-8"><style>'+PRINT_CSS+'</style></head><body><div id="printroot" style="display:block">'+buildContractInner()+'</div></body></html>'; }
+function doPrint(){ $("#printroot").innerHTML = buildContractInner().replace(/@@STAMP@@/g,''); toast("Otwieram wydruk…"); setTimeout(()=>window.print(),350); }
+async function submitToServer(){
+  const btn=$("#next"), orig=btn.textContent;
+  btn.disabled=true; btn.textContent="Wysyłam…";
+  try{
+    const d=gather();
+    const payload={token:KTOKEN, contractHtml:buildContractDoc(), imie:d.imie,adres:d.adres,pesel:d.pesel,nip:d.nip,email:d.email,tel:d.tel,status:d.status,model:d.model,wariant:d.wariant,opcje:d.opcje,uwagi:d.uwagi,cena:d.cena,zadatek:d.zadatek,miejsce:d.miejsce};
+    const r=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const j=await r.json().catch(()=>({ok:false,error:"odpowiedz "+r.status}));
+    if(j.ok){ try{localStorage.removeItem(PKEY);}catch(e){} showDone(d,j); }
+    else { btn.disabled=false; btn.textContent=orig; toast("Błąd wysyłki: "+(j.error||r.status)); }
+  }catch(e){ btn.disabled=false; btn.textContent=orig; toast("Brak połączenia — sprawdź internet i spróbuj ponownie."); }
+}
+function showDone(d,j){
+  $("#summary").innerHTML='<div style="text-align:center;padding:22px 8px"><div style="font-size:42px;color:var(--ok)">✓</div><div style="font-size:21px;font-weight:700;margin:6px 0">Wysłane!</div><div style="color:var(--ink-2);line-height:1.5">Umowa z podpisem i proforma na zadatek <b>4 990 zł</b> poszły na e-mail:<br><b>'+esc(d.email)+'</b>'+(j.proforma?'<br><small style="color:var(--muted)">Proforma nr '+esc(String(j.proforma))+'</small>':'')+'</div></div>';
+  $("#next").style.display="none"; $("#back").style.display="none";
+  var sm=$("#sendmail"); if(sm) sm.style.display="none";
+  toast("Umowa i proforma wysłane ✓");
+}
+
+/* ---- wyslij konfiguracje (mailto) ---- */
+function buildMailto(){
+  var d=gather();
+  var opt=d.opcje.length?d.opcje.join(", "):"—";
+  var L=[
+    "Konfiguracja sauny SAUNADO — zgloszenie ze stoiska",
+    "",
+    "Data: "+d.data+"   |   Miejsce: "+d.miejsce,
+    "",
+    "KLIENT",
+    "Status: "+STATUS_LBL[d.status],
+    "Imie i nazwisko: "+d.imie,
+    "Adres: "+d.adres,
+    (d.pesel?"PESEL: "+d.pesel:""),
+    (d.nip?"NIP: "+d.nip:""),
+    "E-mail: "+d.email,
+    (d.tel?"Telefon: "+d.tel:""),
+    "",
+    "ZAMOWIENIE",
+    "Model: "+d.model+(d.wariant?" — "+d.wariant:""),
+    "Opcje: "+opt,
+    (d.uwagi?"Uwagi: "+d.uwagi:""),
+    "Cena bazowa: "+(d.cena?d.cena+" zl":"—"),
+    (d.typ==="zadatek"?"Zadatek":"Zaliczka")+": "+d.zadatek+" zl ("+d.forma+")",
+    "",
+    "Nastepny krok: potwierdzic konfiguracje i laczna cene z Klientem, odebrac Zalacznik nr 2 (zadanie rozpoczecia produkcji), uruchomic produkcje."
+  ].filter(Boolean);
+  var subject="Konfiguracja SAUNADO — "+(d.imie||"klient")+" (targi)";
+  return "mailto:sales@saunado.eu?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(L.join("\n"));
+}
+$("#sendmail").onclick=doPrint;
+
+/* ---- reset: nowy klient ---- */
+function resetSeg(id,v){ var g=$("#"+id); g.querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.v===v?"true":"false"); }); }
+function resetAll(){
+  if(!window.confirm("Rozpocząć nowego klienta? Bieżące dane zostaną wyczyszczone.")) return;
+  ["imie","tel","adres","pesel","nip","email","miejsce","wariant","uwagi","innyModel","cena"].forEach(function(id){ var el=$("#"+id); if(el) el.value=""; });
+  $("#zadatek").value="4 990";
+  S.status="konsument"; S.typ="zadatek"; S.forma="przelew"; S.model=""; S.opcje.clear();
+  S.consents={c1:false,c2:false,c3:false}; S.sig=null;
+  resetSeg("status","konsument"); resetSeg("typ","zadatek"); resetSeg("forma","przelew");
+  Array.prototype.forEach.call($("#models").children,function(c){ c.setAttribute("aria-pressed","false"); });
+  Array.prototype.forEach.call($("#opcje").children,function(c){ c.setAttribute("aria-pressed","false"); });
+  $("#innyWrap").style.display="none";
+  ["c1","c2","c3"].forEach(function(id){ $("#"+id).setAttribute("aria-checked","false"); });
+  if(ctx){ ctx.clearRect(0,0,cv.width,cv.height); } dirty=false; sized=false; $("#sighint").style.opacity=1;
+  $("#peselOpt").textContent="(konsument)";
+  ["err1","err2","err3"].forEach(function(id){ var e=$("#"+id); if(e) e.textContent=""; });
+  try{ localStorage.removeItem(PKEY); }catch(e){}
+  $("#next").style.display=""; $("#back").style.display=""; var _sm=$("#sendmail"); if(_sm) _sm.style.display="";
+  show(1);
+  toast("Nowy klient — formularz wyczyszczony");
+}
+$("#newclient").onclick=resetAll;
+
+/* ---- autozapis (nie gubi danych przy reloadzie) ---- */
+const PKEY="saunado_kiosk_v1";
+const PFIELDS=["imie","tel","adres","pesel","nip","email","miejsce","wariant","uwagi","innyModel","cena","zadatek"];
+function persist(){
+  try{
+    var d={f:{},s:{status:S.status,typ:S.typ,forma:S.forma,model:S.model,opcje:[...S.opcje],consents:S.consents,step:S.step,sig:S.sig}};
+    PFIELDS.forEach(function(id){ var el=$("#"+id); if(el) d.f[id]=el.value; });
+    localStorage.setItem(PKEY, JSON.stringify(d));
+  }catch(e){}
+}
+function restore(){
+  try{
+    var raw=localStorage.getItem(PKEY); if(!raw) return; var d=JSON.parse(raw); if(!d||!d.s) return;
+    PFIELDS.forEach(function(id){ var el=$("#"+id); if(el && d.f && d.f[id]!=null) el.value=d.f[id]; });
+    S.status=d.s.status||"konsument"; S.typ=d.s.typ||"zadatek"; S.forma=d.s.forma||"przelew";
+    S.model=d.s.model||""; S.opcje=new Set(d.s.opcje||[]); S.consents=d.s.consents||{c1:false,c2:false,c3:false}; S.sig=d.s.sig||null;
+    resetSeg("status",S.status); resetSeg("typ",S.typ); resetSeg("forma",S.forma);
+    $("#peselOpt").textContent = S.status==="b2b"?"(jeśli os. fiz.)":"(konsument)";
+    Array.prototype.forEach.call($("#models").children,function(c){ var nm=c.querySelector(".nm"); c.setAttribute("aria-pressed", nm&&nm.textContent===S.model?"true":"false"); });
+    $("#innyWrap").style.display = S.model==="Inny model"?"block":"none";
+    Array.prototype.forEach.call($("#opcje").children,function(c){ c.setAttribute("aria-pressed", S.opcje.has(c.dataset.opt)?"true":"false"); });
+    ["c1","c2","c3"].forEach(function(id){ $("#"+id).setAttribute("aria-checked", S.consents[id]?"true":"false"); });
+    if(S.sig){ $("#sighint").style.opacity=0; }
+    var st=d.s.step||1; if(st>1 && st<=4) show(st);
+  }catch(e){}
+}
+document.addEventListener("input", persist);
+document.addEventListener("click", function(){ setTimeout(persist,60); });
+restore();
+
+/* ---- service worker (offline) — aktywny tylko gdy hostowane po http(s) ---- */
+if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+</script>
+</body>
+</html>

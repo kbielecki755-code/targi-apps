@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#160f0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Konkurs saunado">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Konkurs saunado — Wygraj saunę ogrodową</title>
+<style>
+/* ============================================================
+   KONFIGURACJA — w skrypcie na dole pliku (sekcja CONFIG).
+   Tutaj tylko style. Wszystko inline, zero zasobów zewnętrznych.
+   ============================================================ */
+
+:root{
+  --bg:        #160f0c;   /* głęboki węgiel-brąz */
+  --bg-2:      #20140e;
+  --panel:     #241712;
+  --panel-2:   #2c1c15;
+  --line:      rgba(232,150,90,.16);
+  --line-2:    rgba(232,150,90,.30);
+  --ember:     #ff8a3d;   /* żar — terakota/bursztyn */
+  --ember-2:   #f4a85c;
+  --ember-dim: #c75a22;
+  --cream:     #f4e9db;
+  --muted:     #b7a48f;
+  --muted-2:   #8c7a67;
+  --error:     #ff7a6e;
+  --ok:        #8fd49a;
+  --radius:    18px;
+  --tap:       58px;       /* minimalny rozmiar pola dotykowego */
+  --maxw:      560px;
+}
+
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0; height:100%;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:
+    radial-gradient(120% 80% at 50% -10%, #2a1810 0%, var(--bg-2) 42%, var(--bg) 78%) fixed;
+  color:var(--cream);
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  min-height:100%;
+  overscroll-behavior:none;
+}
+
+/* ---- sygnaturowa poświata "żaru" u dołu ekranu ---- */
+.ember-glow{
+  position:fixed; left:0; right:0; bottom:0; height:38vh;
+  pointer-events:none; z-index:0;
+  background:
+    radial-gradient(80% 120% at 50% 130%, rgba(255,138,61,.42) 0%, rgba(255,110,40,.16) 35%, rgba(255,110,40,0) 70%);
+  filter:blur(2px);
+  animation:breathe 7s ease-in-out infinite;
+}
+.ember-glow::after{
+  content:""; position:absolute; left:0; right:0; bottom:0; height:3px;
+  background:linear-gradient(90deg, transparent, var(--ember) 30%, var(--ember-2) 50%, var(--ember) 70%, transparent);
+  opacity:.55;
+}
+@keyframes breathe{
+  0%,100%{opacity:.75; transform:translateY(0);}
+  50%    {opacity:1;    transform:translateY(-6px);}
+}
+
+/* ---- layout ---- */
+.wrap{
+  position:relative; z-index:1;
+  max-width:var(--maxw); margin:0 auto;
+  padding:max(22px,env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom));
+  min-height:100%;
+}
+.screen{display:none;}
+.screen.active{display:block; animation:rise .45s cubic-bezier(.2,.8,.2,1);}
+@keyframes rise{from{opacity:0; transform:translateY(14px);} to{opacity:1; transform:translateY(0);}}
+
+/* ---- nagłówek / marka ---- */
+.brand{display:flex; align-items:center; gap:13px; margin-bottom:6px;}
+.logo{
+  display:flex; align-items:center; gap:11px;
+  cursor:pointer; user-select:none; padding:6px 4px; border-radius:12px;
+}
+.logo-mark{
+  width:40px; height:40px; border-radius:11px; flex:none;
+  background:linear-gradient(150deg, var(--ember-2), var(--ember-dim));
+  display:grid; place-items:center;
+  box-shadow:0 6px 22px rgba(255,110,40,.32), inset 0 1px 0 rgba(255,255,255,.25);
+}
+.logo-mark svg{width:23px; height:23px;}
+.logo-name{font-weight:800; letter-spacing:.5px; font-size:19px;}
+.logo-name small{display:block; font-weight:600; font-size:11px; letter-spacing:2.4px; color:var(--ember-2); text-transform:uppercase; margin-top:1px;}
+
+.hero{margin:18px 0 8px;}
+.hero h1{
+  font-size:clamp(29px,7vw,40px); line-height:1.05; margin:0 0 10px;
+  font-weight:800; letter-spacing:-.5px;
+}
+.hero h1 .accent{
+  background:linear-gradient(120deg,var(--ember-2),var(--ember) 55%,#ffd9a8);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.hero p{margin:0; color:var(--muted); font-size:15.5px; line-height:1.5;}
+.prize-chip{
+  display:inline-flex; align-items:center; gap:8px; margin-top:14px;
+  background:rgba(255,138,61,.10); border:1px solid var(--line-2);
+  color:var(--ember-2); font-weight:700; font-size:13.5px;
+  padding:9px 14px; border-radius:999px;
+}
+.prize-chip svg{width:16px;height:16px;}
+
+/* ---- karta formularza ---- */
+.card{
+  background:linear-gradient(180deg,var(--panel),var(--panel-2));
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:22px 20px 24px;
+  margin-top:22px;
+  box-shadow:0 18px 50px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04);
+}
+
+.field{margin-bottom:18px;}
+.field:last-child{margin-bottom:0;}
+label.lbl{
+  display:block; font-size:14px; font-weight:700; margin-bottom:8px; color:var(--cream);
+}
+label.lbl .req{color:var(--ember); margin-left:3px;}
+label.lbl .opt{color:var(--muted-2); font-weight:500; margin-left:6px; font-size:12.5px;}
+
+.input, .select, .textarea{
+  width:100%; min-height:var(--tap);
+  background:#1a110c; color:var(--cream);
+  border:1.5px solid rgba(255,255,255,.09); border-radius:13px;
+  padding:15px 16px; font-size:17px; font-family:inherit;
+  transition:border-color .18s, box-shadow .18s, background .18s;
+  appearance:none;
+}
+.textarea{min-height:108px; resize:vertical; line-height:1.45;}
+.input::placeholder,.textarea::placeholder{color:#6f5f50;}
+.input:focus,.select:focus,.textarea:focus{
+  outline:none; border-color:var(--ember);
+  box-shadow:0 0 0 4px rgba(255,138,61,.20);
+  background:#1f140d;
+}
+.select{
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%23b7a48f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat:no-repeat; background-position:right 15px center;
+  padding-right:46px;
+}
+.field.invalid .input,.field.invalid .select,.field.invalid .textarea{
+  border-color:var(--error); box-shadow:0 0 0 4px rgba(255,122,110,.16);
+}
+.err{display:none; color:var(--error); font-size:13px; margin-top:7px; font-weight:600;}
+.field.invalid .err{display:block;}
+.hint{color:var(--muted-2); font-size:12.5px; margin-top:7px;}
+
+/* ---- zgody ---- */
+.consents{margin-top:6px;}
+.consent{
+  display:flex; gap:13px; align-items:flex-start;
+  background:#1a110c; border:1.5px solid rgba(255,255,255,.08);
+  border-radius:14px; padding:15px 15px; margin-bottom:12px;
+  cursor:pointer;
+}
+.consent.invalid{border-color:var(--error); box-shadow:0 0 0 3px rgba(255,122,110,.14);}
+.consent input{
+  appearance:none; flex:none; width:28px; height:28px; margin:0;
+  border:2px solid var(--line-2); border-radius:8px; background:#160d09;
+  cursor:pointer; position:relative; transition:.15s;
+}
+.consent input:checked{background:linear-gradient(150deg,var(--ember-2),var(--ember-dim)); border-color:transparent;}
+.consent input:checked::after{
+  content:""; position:absolute; left:9px; top:4px; width:7px; height:13px;
+  border:solid #fff; border-width:0 3px 3px 0; transform:rotate(42deg);
+}
+.consent input:focus-visible{outline:none; box-shadow:0 0 0 4px rgba(255,138,61,.30);}
+.consent .ctext{font-size:13.5px; line-height:1.5; color:var(--cream);}
+.consent .ctext b{font-weight:700;}
+.consent .ctext .sub{display:block; color:var(--muted); font-size:12.5px; margin-top:4px;}
+
+/* ---- klauzula RODO ---- */
+.rodo{
+  margin-top:16px; font-size:11.5px; line-height:1.55; color:var(--muted-2);
+  border-top:1px dashed rgba(255,255,255,.10); padding-top:14px;
+}
+.rodo b{color:var(--muted);}
+
+/* ---- przyciski ---- */
+.btn{
+  width:100%; min-height:var(--tap); border:none; border-radius:14px;
+  font-size:18px; font-weight:800; font-family:inherit; cursor:pointer;
+  letter-spacing:.3px; transition:transform .12s, box-shadow .2s, filter .2s;
+}
+.btn:active{transform:translateY(1px) scale(.995);}
+.btn-primary{
+  margin-top:20px;
+  background:linear-gradient(120deg,var(--ember-2),var(--ember-dim));
+  color:#241006;
+  box-shadow:0 12px 30px rgba(255,110,40,.34), inset 0 1px 0 rgba(255,255,255,.3);
+}
+.btn-primary:hover{filter:brightness(1.05);}
+.btn-ghost{
+  background:transparent; color:var(--cream);
+  border:1.5px solid var(--line-2);
+}
+.btn-ghost:hover{background:rgba(255,138,61,.08);}
+.btn-danger{
+  background:transparent; color:var(--error); border:1.5px solid rgba(255,122,110,.5);
+}
+.btn-row{display:flex; gap:12px; margin-top:14px;}
+.btn-row .btn{margin-top:0;}
+
+/* ---- ekran podziękowania ---- */
+.thanks{text-align:center; padding-top:8vh;}
+.thanks .seal{
+  width:96px; height:96px; margin:0 auto 26px; border-radius:50%;
+  background:radial-gradient(circle at 50% 35%, var(--ember-2), var(--ember-dim));
+  display:grid; place-items:center;
+  box-shadow:0 0 0 10px rgba(255,138,61,.10), 0 18px 50px rgba(255,110,40,.4);
+  animation:pop .5s cubic-bezier(.2,1.4,.4,1) both;
+}
+@keyframes pop{from{transform:scale(.4); opacity:0;} to{transform:scale(1); opacity:1;}}
+.thanks .seal svg{width:48px; height:48px;}
+.thanks h2{font-size:28px; margin:0 0 12px; font-weight:800;}
+.thanks p{color:var(--muted); font-size:16px; line-height:1.55; max-width:420px; margin:0 auto 6px;}
+.thanks .small{color:var(--muted-2); font-size:13.5px; margin-top:18px;}
+
+/* ---- panel / PIN ---- */
+.adminbar{display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;}
+.adminbar h2{font-size:22px; margin:0; font-weight:800;}
+.pin-display{
+  display:flex; gap:12px; justify-content:center; margin:30px 0 26px;
+}
+.pin-dot{width:18px; height:18px; border-radius:50%; border:2px solid var(--line-2); transition:.15s;}
+.pin-dot.on{background:var(--ember); border-color:var(--ember); box-shadow:0 0 12px rgba(255,138,61,.6);}
+.keypad{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; max-width:300px; margin:0 auto;}
+.key{
+  min-height:66px; border-radius:14px; border:1.5px solid rgba(255,255,255,.10);
+  background:#1c120c; color:var(--cream); font-size:24px; font-weight:700; cursor:pointer;
+  font-family:inherit; transition:.12s;
+}
+.key:active{background:rgba(255,138,61,.16);}
+.key.wide{font-size:15px; font-weight:700;}
+.pin-err{text-align:center; color:var(--error); font-weight:700; min-height:22px; margin-top:18px;}
+
+/* ---- statystyki ---- */
+.stats{display:flex; gap:12px; margin-bottom:18px;}
+.stat{
+  flex:1; background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  padding:16px 14px; text-align:center;
+}
+.stat .num{font-size:30px; font-weight:800; color:var(--ember-2); line-height:1;}
+.stat .cap{font-size:12px; color:var(--muted); margin-top:7px; text-transform:uppercase; letter-spacing:.6px;}
+
+.section-title{font-size:13px; text-transform:uppercase; letter-spacing:1.4px; color:var(--muted); margin:24px 0 12px; font-weight:700;}
+
+/* ---- lista zgłoszeń (widok oceny) ---- */
+.entries{display:flex; flex-direction:column; gap:11px;}
+.entry{
+  background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:15px 16px;
+}
+.entry .top{display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:9px;}
+.entry .name{font-weight:800; font-size:16px;}
+.entry .when{color:var(--muted-2); font-size:11.5px; flex:none;}
+.entry .answer{
+  font-size:15px; line-height:1.5; color:var(--cream);
+  background:#1a110c; border-left:3px solid var(--ember); border-radius:8px;
+  padding:10px 13px;
+}
+.entry .meta{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;}
+.tag{
+  font-size:11.5px; font-weight:600; color:var(--muted);
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08);
+  padding:4px 9px; border-radius:999px;
+}
+.tag.mk{color:var(--ok); border-color:rgba(143,212,154,.3); background:rgba(143,212,154,.08);}
+.empty{text-align:center; color:var(--muted-2); padding:40px 10px; font-size:15px;}
+
+.backup-note{
+  margin-top:18px; font-size:13px; line-height:1.55; color:var(--ember-2);
+  background:rgba(255,138,61,.08); border:1px solid var(--line-2);
+  border-radius:12px; padding:13px 15px;
+}
+.backup-note b{color:var(--ember-2);}
+
+.footnote{text-align:center; color:var(--muted-2); font-size:12px; margin-top:26px; line-height:1.5;}
+.footnote a{color:var(--muted);}
+
+@media (max-width:380px){
+  :root{--tap:54px;}
+  .hero h1{font-size:27px;}
+}
+
+/* ---- dostępność: redukcja ruchu ---- */
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important; transition:none !important;}
+  .ember-glow{animation:none;}
+}
+/* widoczny focus klawiatury wszędzie */
+a:focus-visible, button:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible{
+  outline:3px solid var(--ember-2); outline-offset:2px; border-radius:8px;
+}
+</style>
+</head>
+<body>
+<div class="ember-glow" aria-hidden="true"></div>
+
+<div class="wrap">
+
+  <!-- ============ EKRAN: FORMULARZ ============ -->
+  <section id="screen-form" class="screen active" aria-labelledby="formTitle">
+    <div class="brand">
+      <div class="logo" id="logo" role="button" tabindex="0" aria-label="saunado">
+        <span class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 13c0-3 2-5 2-7M10 13c0-3 2-5 2-7M15 13c0-3 2-5 2-7"/>
+            <path d="M3 14h18v2a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/>
+          </svg>
+        </span>
+        <span class="logo-name">saunado<small>premium sauny</small></span>
+      </div>
+    </div>
+
+    <div class="hero">
+      <h1 id="formTitle">Wygraj <span class="accent">saunę ogrodową</span></h1>
+      <p>Zostaw kontakt i odpowiedz na pytanie konkursowe. Najlepszą odpowiedź wybierze nasze jury.</p>
+      <span class="prize-chip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 9a6 6 0 0 0 12 0"/><path d="M9 22h6M12 16v6"/><path d="M18 5h2a2 2 0 0 1 0 4M6 5H4a2 2 0 0 0 0 4"/></svg>
+        <span id="prizeChip">Nagroda: Sauna ogrodowa saunado</span>
+      </span>
+    </div>
+
+    <form class="card" id="contestForm" novalidate>
+      <div class="field" data-field="name">
+        <label class="lbl" for="f-name">Imię i nazwisko<span class="req">*</span></label>
+        <input class="input" id="f-name" name="name" type="text" autocomplete="name" inputmode="text" placeholder="np. Anna Kowalska" required>
+        <span class="err" id="err-name">Podaj imię i nazwisko.</span>
+      </div>
+
+      <div class="field" data-field="email">
+        <label class="lbl" for="f-email">E-mail<span class="req">*</span></label>
+        <input class="input" id="f-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="np. anna@email.pl" required>
+        <span class="err" id="err-email">Podaj poprawny adres e-mail.</span>
+      </div>
+
+      <div class="field" data-field="phone">
+        <label class="lbl" for="f-phone">Telefon<span class="req">*</span></label>
+        <input class="input" id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="np. 600 100 200" required>
+        <span class="err" id="err-phone">Podaj numer telefonu (min. 7 cyfr).</span>
+      </div>
+
+      <div class="field" data-field="city">
+        <label class="lbl" for="f-city">Miejscowość<span class="opt">— opcjonalnie</span></label>
+        <input class="input" id="f-city" name="city" type="text" autocomplete="address-level2" placeholder="np. Gdańsk">
+      </div>
+
+      <div class="field" data-field="interest">
+        <label class="lbl" for="f-interest">Co Cię interesuje?<span class="opt">— opcjonalnie</span></label>
+        <select class="select" id="f-interest" name="interest">
+          <option value="">— wybierz —</option>
+          <option>Sauna ogrodowa</option>
+          <option>Dom modułowy</option>
+          <option>Taras / brukowanie / ogrodzenie</option>
+          <option>Siatki dla kota</option>
+          <option>Inne</option>
+        </select>
+      </div>
+
+      <div class="field" data-field="answer">
+        <label class="lbl" for="f-answer" id="answerLabel">Odpowiedź konkursowa<span class="req">*</span></label>
+        <textarea class="textarea" id="f-answer" name="answer" placeholder="Tu wpisz swoją odpowiedź…" required maxlength="500"></textarea>
+        <span class="err" id="err-answer">To pole jest oceniane przez jury — proszę je wypełnić.</span>
+        <span class="hint" id="answerHint"></span>
+      </div>
+
+      <div class="consents">
+        <label class="consent" data-field="consentContest">
+          <input type="checkbox" id="c-contest" name="consentContest" required>
+          <span class="ctext">
+            <b>Akceptuję regulamin konkursu</b> i wyrażam zgodę na przetwarzanie moich danych w celu przeprowadzenia konkursu oraz kontaktu ze zwycięzcą.
+            <span class="sub" id="adminSub">Administrator danych: …</span>
+          </span>
+        </label>
+        <span class="err" id="err-consentContest" style="display:none">Akceptacja regulaminu jest wymagana, aby wziąć udział.</span>
+
+        <label class="consent" data-field="consentMarketing">
+          <input type="checkbox" id="c-marketing" name="consentMarketing">
+          <span class="ctext">
+            <b>Zgoda marketingowa (opcjonalna).</b> Chcę otrzymywać oferty i informacje handlowe e-mailem / SMS-em.
+            <span class="sub">Zgoda dobrowolna; nie jest warunkiem udziału w konkursie. Możesz ją wycofać w każdej chwili.</span>
+          </span>
+        </label>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Zgłaszam się do konkursu</button>
+
+      <p class="rodo" id="rodoClause"></p>
+    </form>
+
+    <p class="footnote">© <span id="yr"></span> <span id="footName"></span> · saunado.eu</p>
+  </section>
+
+  <!-- ============ EKRAN: PODZIĘKOWANIE ============ -->
+  <section id="screen-thanks" class="screen" aria-labelledby="thanksTitle">
+    <div class="thanks">
+      <div class="seal" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#241006" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <h2 id="thanksTitle">Dziękujemy!</h2>
+      <p>Twoje zgłoszenie bierze udział w konkursie. Najlepsze odpowiedzi oceni nasze jury — zwycięzcę powiadomimy zgodnie z regulaminem.</p>
+      <p class="small">Powodzenia i do zobaczenia w saunie 🔥</p>
+      <button type="button" class="btn btn-primary" id="btn-next" style="max-width:360px;margin-left:auto;margin-right:auto;">Zgłoś kolejną osobę</button>
+    </div>
+  </section>
+
+  <!-- ============ EKRAN: PIN ============ -->
+  <section id="screen-pin" class="screen" aria-labelledby="pinTitle">
+    <div class="adminbar">
+      <h2 id="pinTitle">Panel obsługi</h2>
+      <button type="button" class="btn btn-ghost" id="pin-cancel" style="width:auto;min-height:44px;padding:0 16px;font-size:15px;">Wyjdź</button>
+    </div>
+    <p style="text-align:center;color:var(--muted);font-size:15px;">Podaj PIN, aby otworzyć panel.</p>
+    <div class="pin-display" id="pin-display" aria-hidden="true">
+      <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+    </div>
+    <div class="keypad" id="keypad">
+      <button type="button" class="key" data-k="1">1</button>
+      <button type="button" class="key" data-k="2">2</button>
+      <button type="button" class="key" data-k="3">3</button>
+      <button type="button" class="key" data-k="4">4</button>
+      <button type="button" class="key" data-k="5">5</button>
+      <button type="button" class="key" data-k="6">6</button>
+      <button type="button" class="key" data-k="7">7</button>
+      <button type="button" class="key" data-k="8">8</button>
+      <button type="button" class="key" data-k="9">9</button>
+      <button type="button" class="key wide" data-k="clear">Wyczyść</button>
+      <button type="button" class="key" data-k="0">0</button>
+      <button type="button" class="key wide" data-k="del">⌫</button>
+    </div>
+    <p class="pin-err" id="pin-err" role="alert"></p>
+  </section>
+
+  <!-- ============ EKRAN: PANEL ADMINA ============ -->
+  <section id="screen-admin" class="screen" aria-labelledby="adminTitle">
+    <div class="adminbar">
+      <h2 id="adminTitle">Panel obsługi</h2>
+      <button type="button" class="btn btn-ghost" id="admin-exit" style="width:auto;min-height:44px;padding:0 16px;font-size:15px;">Zamknij</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="num" id="stat-total">0</div><div class="cap">Zgłoszeń ogółem</div></div>
+      <div class="stat"><div class="num" id="stat-mk">0</div><div class="cap">Ze zgodą marketing</div></div>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" id="btn-export" style="margin-top:0;">⬇︎ Eksport CSV</button>
+    </div>
+
+    <div class="backup-note">
+      💾 <b>Eksportuj CSV w przerwach i wyślij sobie na maila</b> — to kopia zapasowa danych ze stoiska.
+    </div>
+
+    <div class="section-title">Zgłoszenia do oceny (wybór zwycięzcy ręcznie przez jury)</div>
+    <div class="entries" id="entries-list"></div>
+
+    <div class="btn-row" style="margin-top:26px;">
+      <button type="button" class="btn btn-danger" id="btn-clear">Wyczyść wszystkie dane</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* ============================================================
+   CONFIG — ZMIEŃ PRZED TARGAMI
+   ============================================================ */
+const ADMIN_PIN     = "2468";
+const ADMIN_NAME    = "Bielecki Group";              // pełna nazwa firmy = administrator danych
+const ADMIN_MAIL    = "kontakt@saunado.eu";
+const CONTEST_Q     = "W jednym zdaniu: po co Ci sauna w ogrodzie?";
+const PRIZE_DESC    = "Sauna ogrodowa saunado";
+const STORAGE_KEY   = "saunado_konkurs_v1";
+/* ============================================================ */
+
+(function(){
+  "use strict";
+
+  /* ---- wstrzyknięcie tekstów z configu ---- */
+  document.getElementById("answerLabel").childNodes[0].nodeValue = CONTEST_Q + " ";
+  document.getElementById("f-answer").setAttribute("aria-label", CONTEST_Q);
+  document.getElementById("prizeChip").textContent = "Nagroda: " + PRIZE_DESC;
+  document.getElementById("adminSub").textContent = "Administrator danych: " + ADMIN_NAME + ".";
+  document.getElementById("footName").textContent = ADMIN_NAME;
+  document.getElementById("yr").textContent = new Date().getFullYear();
+  document.getElementById("rodoClause").innerHTML =
+    "<b>Informacja RODO:</b> Administratorem danych jest <b>" + esc(ADMIN_NAME) + "</b>. " +
+    "Dane (imię i nazwisko, e-mail, telefon, ewentualnie miejscowość, odpowiedź konkursowa) przetwarzamy w celu przeprowadzenia konkursu " +
+    "i kontaktu ze zwycięzcą, a przy odrębnej zgodzie — w celach marketingowych. Podstawą jest Twoja zgoda oraz nasz uzasadniony interes. " +
+    "Masz prawo dostępu do danych, sprostowania, usunięcia, ograniczenia, sprzeciwu oraz wycofania zgody w dowolnym momencie. " +
+    "Podanie danych jest dobrowolne, ale niezbędne do udziału w konkursie. Kontakt: <b>" + esc(ADMIN_MAIL) + "</b>. " +
+    "Szczegóły w regulaminie konkursu.";
+
+  /* ---- pomocnicze ---- */
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function $(id){return document.getElementById(id);}
+  function show(screenId){
+    document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active");});
+    $(screenId).classList.add("active");
+    window.scrollTo(0,0);
+  }
+  function loadEntries(){
+    try{ var raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : []; }
+    catch(e){ return []; }
+  }
+  function saveEntries(arr){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); return true; }
+    catch(e){ alert("Nie udało się zapisać danych w pamięci urządzenia. Sprawdź miejsce na dysku / tryb prywatny."); return false; }
+  }
+
+  /* ============ WALIDACJA + ZAPIS FORMULARZA ============ */
+  var form = $("contestForm");
+
+  function setInvalid(fieldName, on){
+    var el = document.querySelector('[data-field="'+fieldName+'"]');
+    if(el) el.classList.toggle("invalid", !!on);
+  }
+  // czyść błąd przy edycji
+  ["name","email","phone","answer"].forEach(function(f){
+    var input = form.elements[f];
+    if(input) input.addEventListener("input", function(){ setInvalid(f,false); });
+  });
+  $("c-contest").addEventListener("change", function(){
+    setInvalid("consentContest", false);
+    $("err-consentContest").style.display = "none";
+  });
+
+  // licznik znaków odpowiedzi
+  var answerEl = $("f-answer");
+  answerEl.addEventListener("input", function(){
+    $("answerHint").textContent = answerEl.value.trim().length + " / 500 znaków";
+  });
+
+  function validEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()); }
+  function digitsCount(v){ return (v.match(/\d/g)||[]).length; }
+
+  form.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var f = form.elements;
+    var ok = true, firstBad = null;
+
+    function bad(name){ setInvalid(name,true); ok=false; if(!firstBad) firstBad=name; }
+
+    if(!f.name.value.trim())                 bad("name");
+    if(!validEmail(f.email.value))           bad("email");
+    if(digitsCount(f.phone.value) < 7)       bad("phone");
+    if(!f.answer.value.trim())               bad("answer");
+    if(!f.consentContest.checked){
+      setInvalid("consentContest", true);
+      $("err-consentContest").style.display = "block";
+      ok=false; if(!firstBad) firstBad="consentContest";
+    }
+
+    if(!ok){
+      var el = document.querySelector('[data-field="'+firstBad+'"]');
+      if(el){
+        el.scrollIntoView({behavior:"smooth", block:"center"});
+        var input = el.querySelector("input,select,textarea");
+        if(input && firstBad!=="consentContest") setTimeout(function(){ input.focus(); },300);
+      }
+      return;
+    }
+
+    var now = new Date();
+    var entry = {
+      ts:        now.toISOString(),
+      tsLocal:   now.toLocaleString("pl-PL"),
+      name:      f.name.value.trim(),
+      email:     f.email.value.trim(),
+      phone:     f.phone.value.trim(),
+      city:      f.city.value.trim(),
+      interest:  f.interest.value,
+      answer:    f.answer.value.trim(),
+      consentContest:   true,
+      consentMarketing: !!f.consentMarketing.checked
+    };
+
+    var arr = loadEntries();
+    arr.push(entry);
+    if(!saveEntries(arr)) return;   // zapis przy każdym zgłoszeniu
+
+    form.reset();
+    document.querySelectorAll(".field, .consent").forEach(function(x){x.classList.remove("invalid");});
+    $("err-consentContest").style.display = "none";
+    $("answerHint").textContent = "";
+    show("screen-thanks");
+  });
+
+  $("btn-next").addEventListener("click", function(){
+    show("screen-form");
+    setTimeout(function(){ $("f-name").focus(); }, 350);
+  });
+
+  /* ============ WEJŚCIE DO PANELU: 5× TAP W LOGO ============ */
+  var tapCount = 0, tapTimer = null;
+  function registerTap(){
+    tapCount++;
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(function(){ tapCount = 0; }, 1800);
+    if(tapCount >= 5){
+      tapCount = 0; clearTimeout(tapTimer);
+      openPin();
+    }
+  }
+  var logo = $("logo");
+  logo.addEventListener("click", registerTap);
+  logo.addEventListener("keydown", function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); registerTap(); }});
+
+  /* ============ EKRAN PIN ============ */
+  var pinBuf = "";
+  function openPin(){ pinBuf=""; renderPin(); $("pin-err").textContent=""; show("screen-pin"); }
+  function renderPin(){
+    var dots = document.querySelectorAll("#pin-display .pin-dot");
+    dots.forEach(function(d,i){ d.classList.toggle("on", i < pinBuf.length); });
+  }
+  $("keypad").addEventListener("click", function(e){
+    var k = e.target.closest(".key"); if(!k) return;
+    var v = k.getAttribute("data-k");
+    if(v==="del"){ pinBuf = pinBuf.slice(0,-1); }
+    else if(v==="clear"){ pinBuf=""; }
+    else if(pinBuf.length < 8){ pinBuf += v; }
+    renderPin();
+
+    if(pinBuf.length === ADMIN_PIN.length){
+      if(pinBuf === ADMIN_PIN){ openAdmin(); }
+      else {
+        $("pin-err").textContent = "Błędny PIN.";
+        pinBuf = "";
+        setTimeout(function(){ renderPin(); $("pin-err").textContent=""; }, 900);
+        renderPin();
+      }
+    }
+  });
+  $("pin-cancel").addEventListener("click", function(){ show("screen-form"); });
+
+  /* ============ PANEL ADMINA ============ */
+  function openAdmin(){ renderAdmin(); show("screen-admin"); }
+  $("admin-exit").addEventListener("click", function(){ show("screen-form"); });
+
+  function renderAdmin(){
+    var arr = loadEntries();
+    var mk = arr.filter(function(e){ return e.consentMarketing; }).length;
+    $("stat-total").textContent = arr.length;
+    $("stat-mk").textContent = mk;
+
+    var list = $("entries-list");
+    list.innerHTML = "";
+    if(arr.length === 0){
+      list.innerHTML = '<div class="empty">Brak zgłoszeń. Pojawią się tutaj po pierwszym wypełnieniu formularza.</div>';
+      return;
+    }
+    // najnowsze na górze
+    arr.slice().reverse().forEach(function(e){
+      var div = document.createElement("div");
+      div.className = "entry";
+      var metaBits = [];
+      if(e.city) metaBits.push('<span class="tag">'+esc(e.city)+'</span>');
+      if(e.interest) metaBits.push('<span class="tag">'+esc(e.interest)+'</span>');
+      metaBits.push('<span class="tag">'+esc(e.email)+'</span>');
+      metaBits.push('<span class="tag">'+esc(e.phone)+'</span>');
+      if(e.consentMarketing) metaBits.push('<span class="tag mk">✓ marketing</span>');
+      div.innerHTML =
+        '<div class="top"><span class="name">'+esc(e.name)+'</span>'+
+        '<span class="when">'+esc(e.tsLocal||"")+'</span></div>'+
+        '<div class="answer">'+esc(e.answer)+'</div>'+
+        '<div class="meta">'+metaBits.join("")+'</div>';
+      list.appendChild(div);
+    });
+  }
+
+  /* ---- EKSPORT CSV ---- */
+  function csvCell(v){
+    v = (v==null) ? "" : String(v);
+    if(/[";\n\r]/.test(v)){ v = '"' + v.replace(/"/g,'""') + '"'; }
+    return v;
+  }
+  $("btn-export").addEventListener("click", function(){
+    var arr = loadEntries();
+    if(arr.length === 0){ alert("Brak danych do eksportu."); return; }
+    var header = ["Data i godzina","Imię i nazwisko","E-mail","Telefon","Miejscowość",
+                  "Zainteresowanie","Odpowiedź konkursowa","Zgoda konkurs (TAK/NIE)","Zgoda marketing (TAK/NIE)"];
+    var rows = [header.map(csvCell).join(";")];
+    arr.forEach(function(e){
+      rows.push([
+        csvCell(e.tsLocal || e.ts),
+        csvCell(e.name),
+        csvCell(e.email),
+        csvCell(e.phone),
+        csvCell(e.city),
+        csvCell(e.interest),
+        csvCell(e.answer),
+        csvCell(e.consentContest ? "TAK" : "NIE"),
+        csvCell(e.consentMarketing ? "TAK" : "NIE")
+      ].join(";"));
+    });
+    var csv = "﻿" + rows.join("\r\n");
+    var blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+    var url = URL.createObjectURL(blob);
+    var d = new Date();
+    var pad = function(n){return String(n).padStart(2,"0");};
+    var fname = "saunado_konkurs_"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"_"+pad(d.getHours())+pad(d.getMinutes())+".csv";
+    var a = document.createElement("a");
+    a.href = url; a.download = fname;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
+  });
+
+  /* ---- WYCZYŚĆ DANE (podwójne potwierdzenie) ---- */
+  $("btn-clear").addEventListener("click", function(){
+    var arr = loadEntries();
+    if(arr.length === 0){ alert("Brak danych do usunięcia."); return; }
+    if(!confirm("Usunąć WSZYSTKIE "+arr.length+" zgłoszeń? Tej operacji nie można cofnąć.\n\nNajpierw wyeksportuj CSV jako kopię!")) return;
+    if(!confirm("Na pewno? Drugie i ostatnie potwierdzenie — dane zostaną trwale usunięte z tego urządzenia.")) return;
+    localStorage.removeItem(STORAGE_KEY);
+    renderAdmin();
+    alert("Dane wyczyszczone.");
+  });
+
+  /* ---- start ---- */
+  show("screen-form");
+})();
+</script>
+</body>
+</html>
